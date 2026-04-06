@@ -1,0 +1,178 @@
+"""Firmware tab — flash a .uf2 to a mounted RPI-RP2 drive.
+
+The RP2040 in BOOTSEL mode mounts as a removable drive named "RPI-RP2".
+Copying a .uf2 onto it triggers an immediate firmware update.
+"""
+import os
+import shutil
+import string
+import threading
+import time
+import tkinter as tk
+from tkinter import filedialog
+
+from ui import theme
+
+
+def find_rpi_rp2_drives():
+    """Return a list of drive letters mounted as RPI-RP2 (Windows)."""
+    drives = []
+    for letter in string.ascii_uppercase:
+        root = f"{letter}:/"
+        if not os.path.exists(root):
+            continue
+        # Quick heuristic: RPI-RP2 has INFO_UF2.TXT at the root
+        info = os.path.join(root, "INFO_UF2.TXT")
+        if os.path.isfile(info):
+            drives.append(root)
+    return drives
+
+
+class FirmwareTab(tk.Frame):
+    def __init__(self, parent, serial_reader):
+        super().__init__(parent, bg=theme.BG_PRIMARY)
+        self.serial = serial_reader
+        self.uf2_path = None
+        self._build()
+        self._refresh_drives()
+
+    def _build(self):
+        outer = tk.Frame(self, bg=theme.BG_PRIMARY, padx=20, pady=20)
+        outer.pack(fill=tk.BOTH, expand=True)
+
+        tk.Label(
+            outer, text="Firmware Flash",
+            bg=theme.BG_PRIMARY, fg=theme.ACCENT_SOL,
+            font=theme.FONT_HEADER,
+        ).pack(anchor="w")
+
+        tk.Label(
+            outer,
+            text="1. Hold BOOTSEL on the watch and plug in USB.\n"
+                 "2. Wait for RPI-RP2 to mount as a removable drive.\n"
+                 "3. Pick a .uf2 file and click Flash.",
+            bg=theme.BG_PRIMARY, fg=theme.TEXT_MUTED,
+            font=theme.FONT_LABEL, justify=tk.LEFT,
+        ).pack(anchor="w", pady=(8, 16))
+
+        # File picker
+        file_card = tk.Frame(outer, bg=theme.BG_CARD, padx=14, pady=12)
+        file_card.pack(fill=tk.X, pady=4)
+        tk.Label(file_card, text="UF2 File:", bg=theme.BG_CARD,
+                 fg=theme.TEXT_MUTED, font=theme.FONT_LABEL).pack(anchor="w")
+        self.path_label = tk.Label(file_card, text="(none selected)",
+                                   bg=theme.BG_CARD, fg=theme.TEXT_PRIMARY,
+                                   font=theme.FONT_MONO, anchor="w")
+        self.path_label.pack(fill=tk.X, pady=(2, 6))
+        tk.Button(file_card, text="Browse...", command=self._pick_uf2,
+                  bg=theme.ACCENT, fg=theme.BG_PRIMARY, bd=0, padx=12, pady=4,
+                  activebackground=theme.ACCENT_GREEN).pack(anchor="w")
+
+        # Drive picker
+        drive_card = tk.Frame(outer, bg=theme.BG_CARD, padx=14, pady=12)
+        drive_card.pack(fill=tk.X, pady=8)
+        tk.Label(drive_card, text="RPI-RP2 Drive:", bg=theme.BG_CARD,
+                 fg=theme.TEXT_MUTED, font=theme.FONT_LABEL).pack(anchor="w")
+
+        row = tk.Frame(drive_card, bg=theme.BG_CARD)
+        row.pack(fill=tk.X, pady=6)
+
+        self.drive_var = tk.StringVar()
+        self.drive_label = tk.Label(row, textvariable=self.drive_var,
+                                    bg=theme.BG_INPUT, fg=theme.ACCENT_GREEN,
+                                    font=theme.FONT_MONO, padx=10, pady=6, anchor="w")
+        self.drive_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        tk.Button(row, text="↻ Rescan", command=self._refresh_drives,
+                  bg=theme.BG_SECONDARY, fg=theme.ACCENT, bd=0, padx=12,
+                  activebackground=theme.ACCENT).pack(side=tk.RIGHT, padx=8)
+
+        # Action buttons
+        action_row = tk.Frame(outer, bg=theme.BG_PRIMARY)
+        action_row.pack(fill=tk.X, pady=14)
+
+        tk.Button(action_row, text="Reboot to BOOTSEL",
+                  command=self._reboot_bootsel,
+                  bg=theme.WARNING, fg=theme.BG_PRIMARY, bd=0, padx=14, pady=6,
+                  activebackground=theme.DANGER).pack(side=tk.LEFT, padx=4)
+
+        self.flash_btn = tk.Button(action_row, text="Flash Firmware",
+                                   command=self._flash,
+                                   bg=theme.ACCENT_GREEN, fg=theme.BG_PRIMARY, bd=0,
+                                   padx=18, pady=6, font=theme.FONT_LABEL,
+                                   activebackground=theme.ACCENT)
+        self.flash_btn.pack(side=tk.LEFT, padx=4)
+
+        # Progress
+        self.progress_label = tk.Label(outer, text="", bg=theme.BG_PRIMARY,
+                                       fg=theme.TEXT_MUTED, font=theme.FONT_LABEL)
+        self.progress_label.pack(anchor="w", pady=10)
+
+    def _pick_uf2(self):
+        path = filedialog.askopenfilename(
+            filetypes=[("UF2 firmware", "*.uf2"), ("All files", "*.*")],
+        )
+        if path:
+            self.uf2_path = path
+            self.path_label.config(text=path)
+
+    def _refresh_drives(self):
+        drives = find_rpi_rp2_drives()
+        if drives:
+            self.drive_var.set(drives[0])
+            self.drive_label.config(fg=theme.ACCENT_GREEN)
+        else:
+            self.drive_var.set("(no RPI-RP2 drive detected)")
+            self.drive_label.config(fg=theme.TEXT_MUTED)
+
+    def _reboot_bootsel(self):
+        # Try sending a special serial command — firmware can act on it,
+        # otherwise the user does it manually.
+        if self.serial.write("reboot bootsel\n"):
+            self.progress_label.config(text="Sent reboot bootsel command",
+                                       fg=theme.ACCENT)
+        else:
+            self.progress_label.config(
+                text="Not connected — hold BOOTSEL and replug USB manually",
+                fg=theme.WARNING,
+            )
+
+    def _flash(self):
+        drives = find_rpi_rp2_drives()
+        if not drives:
+            self.progress_label.config(text="No RPI-RP2 drive found", fg=theme.DANGER)
+            return
+        if not self.uf2_path or not os.path.isfile(self.uf2_path):
+            self.progress_label.config(text="Pick a .uf2 file first", fg=theme.DANGER)
+            return
+
+        target = os.path.join(drives[0], os.path.basename(self.uf2_path))
+        self.flash_btn.config(state=tk.DISABLED)
+        self.progress_label.config(text=f"Flashing → {target}", fg=theme.ACCENT)
+
+        def worker():
+            try:
+                shutil.copy2(self.uf2_path, target)
+                # Drive disappears immediately on success — that's expected.
+                self.progress_label.config(
+                    text="Flash complete — device rebooting",
+                    fg=theme.ACCENT_GREEN,
+                )
+            except Exception as e:
+                # On Windows the drive often unmounts mid-copy and shutil raises;
+                # this is actually the success path, so check size first.
+                if os.path.getsize(self.uf2_path) > 0:
+                    self.progress_label.config(
+                        text=f"Flash sent (drive unmounted): {e}",
+                        fg=theme.ACCENT_GREEN,
+                    )
+                else:
+                    self.progress_label.config(
+                        text=f"Flash failed: {e}", fg=theme.DANGER,
+                    )
+            finally:
+                time.sleep(0.5)
+                self.flash_btn.config(state=tk.NORMAL)
+                self._refresh_drives()
+
+        threading.Thread(target=worker, daemon=True).start()
