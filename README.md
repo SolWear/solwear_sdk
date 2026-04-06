@@ -1,6 +1,6 @@
 # SolWear Service Tool
 
-> Desktop debugger and developer console for [**SolWearOS**](https://github.com/SolWear/SolWearOS) firmware running on the Waveshare RP2040-Touch-LCD-1.69 smartwatch.
+> Desktop debugger and developer console for [**SolWearOS**](https://github.com/SolWear/solwear_os) firmware running on the Waveshare RP2040-Touch-LCD-1.69 smartwatch.
 
 [![Python](https://img.shields.io/badge/python-3.9%2B-blue)]()
 [![GUI](https://img.shields.io/badge/gui-tkinter-green)]()
@@ -107,7 +107,7 @@ SolWear_ServiceTool/
 
 ## Companion Firmware
 
-This tool is built for [**SolWearOS**](https://github.com/SolWear/SolWearOS) — the smartwatch firmware that emits the structured logs and `[STATUS]` heartbeat this tool consumes. Both projects evolve together.
+This tool is built for [**SolWearOS**](https://github.com/SolWear/solwear_os) — the smartwatch firmware that emits the structured logs and `[STATUS]` heartbeat this tool consumes. Both projects evolve together.
 
 ## Roadmap
 
