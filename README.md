@@ -12,8 +12,11 @@
 ## Features
 
 - **Live console** — color-coded serial log (`[HAL] [CORE] [BATT] [STATUS] [BOOT] [APP]`), command input, save log, auto-trim
+- **Watch control tab** — one-click app navigation, brightness, diagnostics, buzzer, reboot/power commands
 - **Status dashboard** — battery %, voltage, charging, free heap, steps, uptime, connection, heartbeat freshness
+- **Prototype-aware detection** — auto-detects prototype/model from firmware heartbeat (`proto`, `mcu`, `display`, `caps`)
 - **Settings editor** — local JSON override file (`device_settings.json`) with bool/int fields, save/reset/export
+- **Push settings to watch** — sends brightness/sound/watchface/wallpaper/step-goal commands to the connected device
 - **Firmware flash** — auto-detects mounted `RPI-RP2` BOOTSEL drive, drag-or-pick `.uf2`, one-click flash
 - **Zero extra deps** — pure Python + Tkinter + `pyserial`. Bundles into a single Windows `.exe` with PyInstaller
 - **Dark theme** matching SolWearOS UI (Solana purple + cyan accents)
@@ -69,13 +72,14 @@ The exe is self-contained — copy it anywhere and run.
 1. **Connect** — pick the watch's USB COM port and click *Connect*. The reader thread opens the port at 115200 baud.
 2. **Console** streams every line from the firmware in real time. Lines are categorized by their `[PREFIX]` and color-coded.
 3. **Status** parses the firmware's `[STATUS]` heartbeat (emitted every 5 s) into a live device dashboard. Stale readings turn the heartbeat indicator orange/red.
-4. **Settings** edits a local JSON file used as a development override.
-5. **Firmware** scans Windows drive letters for `INFO_UF2.TXT` (the marker file in the RPI-RP2 BOOTSEL volume) and copies your selected `.uf2` onto it.
+4. **Control** exposes common watch actions through buttons (with direct command fallback in Console).
+5. **Settings** edits a local JSON file and can push those values to the connected watch.
+6. **Firmware** is prototype-aware: RP2040 boards use UF2 copy flow, while non-UF2 boards are marked as serial flashing workflows.
 
 ### Heartbeat format
 
 ```
-[STATUS] batt=<pct> volt=<volts> heap=<bytes> steps=<n> uptime=<sec> charging=<0|1>
+[STATUS] batt=<pct> volt=<volts> heap=<bytes> steps=<n> uptime=<sec> charging=<0|1> temp=<C> proto=<id> mcu=<id> display=<id> caps=<csv>
 ```
 
 ## Project Layout
@@ -90,6 +94,7 @@ SolWear_ServiceTool/
 │   ├── theme.py            # Colors, fonts (matches SolWearOS)
 │   ├── app_window.py       # Notebook + topbar + statusbar
 │   ├── tab_console.py      # Live log + command input
+│   ├── tab_control.py      # One-click watch controls
 │   ├── tab_status.py       # Live device dashboard
 │   ├── tab_settings.py     # JSON settings editor
 │   └── tab_firmware.py     # UF2 flasher

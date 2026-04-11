@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-SolWear Service Tool — desktop debugger for SolWearOS firmware on RP2040.
+SolWear Service Tool — desktop debugger and controller for SolWear prototypes.
 
 Tabs:
   - Console: live serial log with color-coded prefixes ([HAL] [CORE] [BATT] [STATUS])
+  - Control: quick watch actions (apps, brightness, diagnostics, power)
   - Status:  live device dashboard parsed from [STATUS] heartbeat lines
   - Settings: read/edit settings.json (currently a local-file workflow)
-  - Firmware: pick a .uf2 and copy it to a mounted RPI-RP2 drive
+  - Firmware: prototype-aware flashing helpers (UF2 or serial workflow)
 
 Run with:  python main.py
 Or build a one-file exe:  build.bat

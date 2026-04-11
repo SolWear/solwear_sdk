@@ -1,18 +1,9 @@
 """Parse SolWearOS serial log lines into structured data."""
+
 import re
 
-# [STATUS] batt=82 volt=3.94 heap=112640 steps=3421 uptime=3721 charging=0
-STATUS_RE = re.compile(
-    r"\[STATUS\]\s+"
-    r"batt=(?P<batt>\d+)\s+"
-    r"volt=(?P<volt>[\d.]+)\s+"
-    r"heap=(?P<heap>\d+)\s+"
-    r"steps=(?P<steps>\d+)\s+"
-    r"uptime=(?P<uptime>\d+)\s+"
-    r"charging=(?P<charging>[01])"
-)
 
-FW_RE = re.compile(r"=== SolWearOS (v[\d.]+) ===")
+FW_RE = re.compile(r"SolWearOS\s+(v[\d.]+)")
 
 
 def classify(line: str) -> str:
@@ -31,16 +22,46 @@ def classify(line: str) -> str:
 
 def parse_status(line: str):
     """If line is a [STATUS] heartbeat, return parsed dict; else None."""
-    m = STATUS_RE.search(line)
-    if not m:
+    s = line.strip()
+    if not s.startswith("[STATUS]"):
         return None
+
+    payload = s[len("[STATUS]"):].strip()
+    kv = {}
+    for token in payload.split():
+        if "=" not in token:
+            continue
+        key, value = token.split("=", 1)
+        kv[key.strip().lower()] = value.strip()
+
+    def _int(key, default=0):
+        try:
+            return int(float(kv.get(key, default)))
+        except Exception:
+            return default
+
+    def _float(key, default=0.0):
+        try:
+            return float(kv.get(key, default))
+        except Exception:
+            return default
+
+    temp = None
+    if "temp" in kv or "tempc" in kv:
+        temp = _float("temp", _float("tempc", 0.0))
+
     return {
-        "batt":     int(m.group("batt")),
-        "volt":     float(m.group("volt")),
-        "heap":     int(m.group("heap")),
-        "steps":    int(m.group("steps")),
-        "uptime":   int(m.group("uptime")),
-        "charging": m.group("charging") == "1",
+        "batt":     _int("batt", _int("battery", 0)),
+        "volt":     _float("volt", _float("voltage", 0.0)),
+        "heap":     _int("heap", _int("freeheap", 0)),
+        "steps":    _int("steps", _int("step", 0)),
+        "uptime":   _int("uptime", _int("up", 0)),
+        "charging": str(kv.get("charging", "0")).lower() in ("1", "true", "yes", "on"),
+        "temp":     temp,
+        "proto":    kv.get("proto", kv.get("prototype", "")),
+        "mcu":      kv.get("mcu", ""),
+        "display":  kv.get("display", ""),
+        "caps":     kv.get("caps", ""),
     }
 
 

@@ -23,8 +23,9 @@ SETTINGS_PATH = os.path.join(
 
 
 class SettingsTab(tk.Frame):
-    def __init__(self, parent):
+    def __init__(self, parent, serial_reader=None):
         super().__init__(parent, bg=theme.BG_PRIMARY)
+        self.serial = serial_reader
         self.vars = {}
         self._build()
         self._load()
@@ -85,6 +86,10 @@ class SettingsTab(tk.Frame):
         tk.Button(btn_row, text="Save Local", command=self._save,
                   bg=theme.ACCENT_GREEN, fg=theme.BG_PRIMARY, bd=0, padx=14, pady=6,
                   activebackground=theme.ACCENT).pack(side=tk.LEFT, padx=4)
+
+        tk.Button(btn_row, text="Push To Device", command=self._push_to_device,
+              bg=theme.ACCENT, fg=theme.BG_PRIMARY, bd=0, padx=14, pady=6,
+              activebackground=theme.ACCENT_GREEN).pack(side=tk.LEFT, padx=4)
 
         tk.Button(btn_row, text="Reset Defaults", command=self._reset,
                   bg=theme.BG_CARD, fg=theme.TEXT_PRIMARY, bd=0, padx=14, pady=6,
@@ -156,3 +161,28 @@ class SettingsTab(tk.Frame):
             self.status.config(text=f"Exported → {path}", fg=theme.ACCENT_GREEN)
         except Exception as e:
             self.status.config(text=f"Export failed: {e}", fg=theme.DANGER)
+
+    def _push_to_device(self):
+        if self.serial is None or not self.serial.is_running():
+            self.status.config(text="Push failed: watch not connected", fg=theme.DANGER)
+            return
+
+        d = self._to_dict()
+        commands = [
+            f"bri {int(d['brightness'])}",
+            "buzz on" if bool(d["soundEnabled"]) else "buzz off",
+            f"set watchface {int(d['watchFaceIndex'])}",
+            f"set wallpaper {int(d['wallpaperIndex'])}",
+            f"set stepgoal {int(d['stepGoal'])}",
+            "status now",
+        ]
+
+        sent = 0
+        for cmd in commands:
+            if self.serial.write(cmd + "\n"):
+                sent += 1
+
+        if sent == len(commands):
+            self.status.config(text="Pushed settings to device", fg=theme.ACCENT_GREEN)
+        else:
+            self.status.config(text=f"Partial push: {sent}/{len(commands)} commands sent", fg=theme.WARNING)

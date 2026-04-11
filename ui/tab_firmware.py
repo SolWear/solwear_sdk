@@ -29,12 +29,18 @@ def find_rpi_rp2_drives():
 
 
 class FirmwareTab(tk.Frame):
-    def __init__(self, parent, serial_reader):
+    def __init__(self, parent, serial_reader, state=None):
         super().__init__(parent, bg=theme.BG_PRIMARY)
         self.serial = serial_reader
+        self.state = state
         self.uf2_path = None
+        self.flash_method = "uf2"
         self._build()
         self._refresh_drives()
+
+    def _ui(self, fn):
+        # Tkinter widgets must only be touched on the UI thread.
+        self.after(0, fn)
 
     def _build(self):
         outer = tk.Frame(self, bg=theme.BG_PRIMARY, padx=20, pady=20)
@@ -54,6 +60,15 @@ class FirmwareTab(tk.Frame):
             bg=theme.BG_PRIMARY, fg=theme.TEXT_MUTED,
             font=theme.FONT_LABEL, justify=tk.LEFT,
         ).pack(anchor="w", pady=(8, 16))
+
+        self.mode_label = tk.Label(
+            outer,
+            text="Mode: UF2 drag-and-drop (RP2040)",
+            bg=theme.BG_PRIMARY,
+            fg=theme.ACCENT_GREEN,
+            font=theme.FONT_LABEL,
+        )
+        self.mode_label.pack(anchor="w", pady=(0, 8))
 
         # File picker
         file_card = tk.Frame(outer, bg=theme.BG_CARD, padx=14, pady=12)
@@ -138,6 +153,13 @@ class FirmwareTab(tk.Frame):
             )
 
     def _flash(self):
+        if self.flash_method != "uf2":
+            self.progress_label.config(
+                text="This prototype uses serial flashing. Use your ESP32 flasher workflow.",
+                fg=theme.WARNING,
+            )
+            return
+
         drives = find_rpi_rp2_drives()
         if not drives:
             self.progress_label.config(text="No RPI-RP2 drive found", fg=theme.DANGER)
@@ -154,25 +176,47 @@ class FirmwareTab(tk.Frame):
             try:
                 shutil.copy2(self.uf2_path, target)
                 # Drive disappears immediately on success — that's expected.
-                self.progress_label.config(
+                self._ui(lambda: self.progress_label.config(
                     text="Flash complete — device rebooting",
                     fg=theme.ACCENT_GREEN,
-                )
+                ))
             except Exception as e:
                 # On Windows the drive often unmounts mid-copy and shutil raises;
                 # this is actually the success path, so check size first.
                 if os.path.getsize(self.uf2_path) > 0:
-                    self.progress_label.config(
+                    self._ui(lambda: self.progress_label.config(
                         text=f"Flash sent (drive unmounted): {e}",
                         fg=theme.ACCENT_GREEN,
-                    )
+                    ))
                 else:
-                    self.progress_label.config(
+                    self._ui(lambda: self.progress_label.config(
                         text=f"Flash failed: {e}", fg=theme.DANGER,
-                    )
+                    ))
             finally:
                 time.sleep(0.5)
-                self.flash_btn.config(state=tk.NORMAL)
-                self._refresh_drives()
+                self._ui(lambda: self.flash_btn.config(state=tk.NORMAL))
+                self._ui(self._refresh_drives)
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def refresh(self, snap):
+        method = snap.get("flash_method", "unknown")
+        if method == "uf2":
+            self.flash_method = "uf2"
+            self.mode_label.config(
+                text="Mode: UF2 drag-and-drop (RP2040)",
+                fg=theme.ACCENT_GREEN,
+            )
+            self.flash_btn.config(state=tk.NORMAL)
+        elif method == "serial":
+            self.flash_method = "serial"
+            self.mode_label.config(
+                text="Mode: Serial flashing (ESP32 / non-UF2)",
+                fg=theme.WARNING,
+            )
+        else:
+            self.flash_method = "unknown"
+            self.mode_label.config(
+                text="Mode: Unknown flash method",
+                fg=theme.TEXT_MUTED,
+            )

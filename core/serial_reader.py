@@ -1,12 +1,9 @@
 """Background serial reader thread.
 
-Connects to the RP2040 over USB CDC, streams every line into a queue for the
-console widget, and parses [STATUS] heartbeats into the shared DeviceState.
+Streams serial logs from SolWear prototypes and parses [STATUS] heartbeats
+into shared DeviceState.
 """
-import re
 import threading
-import time
-import queue
 
 try:
     import serial
@@ -14,12 +11,54 @@ try:
 except ImportError:
     serial = None
     list_ports = None
+def _to_int(value, default=0):
+    try:
+        return int(float(value))
+    except Exception:
+        return default
 
 
-# [STATUS] batt=87 volt=4.05 heap=180432 steps=123 uptime=456 charging=0
-STATUS_RE = re.compile(
-    r"\[STATUS\]\s+batt=(\d+)\s+volt=([\d.]+)\s+heap=(\d+)\s+steps=(\d+)\s+uptime=(\d+)\s+charging=(\d)"
-)
+def _to_float(value, default=0.0):
+    try:
+        return float(value)
+    except Exception:
+        return default
+
+
+def _to_bool(value):
+    s = str(value).strip().lower()
+    return s in ("1", "true", "yes", "on")
+
+
+def parse_status_line(text):
+    if not text.startswith("[STATUS]"):
+        return None
+
+    payload = text[len("[STATUS]"):].strip()
+    kv = {}
+    for token in payload.split():
+        if "=" not in token:
+            continue
+        key, value = token.split("=", 1)
+        kv[key.strip().lower()] = value.strip()
+
+    out = {
+        "batt": _to_int(kv.get("batt", kv.get("battery", 0))),
+        "volt": _to_float(kv.get("volt", kv.get("voltage", 0.0))),
+        "heap": _to_int(kv.get("heap", kv.get("freeheap", 0))),
+        "steps": _to_int(kv.get("steps", kv.get("step", 0))),
+        "uptime": _to_int(kv.get("uptime", kv.get("up", 0))),
+        "charging": _to_bool(kv.get("charging", 0)),
+        "temp": kv.get("temp", kv.get("tempc", None)),
+        "proto": kv.get("proto", kv.get("prototype", "")),
+        "mcu": kv.get("mcu", ""),
+        "display": kv.get("display", ""),
+        "caps": kv.get("caps", ""),
+    }
+
+    if out["temp"] is not None:
+        out["temp"] = _to_float(out["temp"], 0.0)
+    return out
 
 
 def list_serial_ports():
@@ -107,18 +146,43 @@ class SerialReader:
 
     def _handle_line(self, text):
         # Parse [STATUS] heartbeat
-        m = STATUS_RE.search(text)
-        if m:
-            batt, volt, heap, steps, uptime, charging = m.groups()
+        st = parse_status_line(text)
+        if st:
             self.state.update_status(
-                int(batt), float(volt), int(heap), int(steps), int(uptime), charging == "1"
+                st["batt"],
+                st["volt"],
+                st["heap"],
+                st["steps"],
+                st["uptime"],
+                st["charging"],
+                temperature_c=st["temp"],
             )
+            if st["proto"] or st["mcu"] or st["display"] or st["caps"]:
+                self.state.update_identity(
+                    proto_id=st["proto"],
+                    mcu=st["mcu"],
+                    display=st["display"],
+                    caps=st["caps"],
+                )
 
         # FW banner
         if "SolWearOS v" in text:
             try:
-                ver = text.split("SolWearOS v", 1)[1].strip().split()[0]
+                tail = text.split("SolWearOS v", 1)[1].strip()
+                ver = tail.split()[0]
                 self.state.set_fw(ver)
+                tokens = {}
+                for token in tail.split():
+                    if "=" in token:
+                        k, v = token.split("=", 1)
+                        tokens[k.strip().lower()] = v.strip()
+                if tokens:
+                    self.state.update_identity(
+                        proto_id=tokens.get("proto", ""),
+                        mcu=tokens.get("mcu", ""),
+                        display=tokens.get("display", ""),
+                        caps=tokens.get("caps", ""),
+                    )
             except Exception:
                 pass
 
@@ -131,6 +195,10 @@ class SerialReader:
             cat = "batt"
         elif text.startswith("[STATUS]"):
             cat = "status"
+        elif text.startswith("[CMD]"):
+            cat = "core"
+        elif text.startswith("[CAL]"):
+            cat = "core"
         elif text.startswith("[BOOT]"):
             cat = "boot"
         elif text.startswith("[APP]"):

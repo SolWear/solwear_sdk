@@ -22,7 +22,7 @@ class ConsoleTab(tk.Frame):
     def __init__(self, parent, serial_reader):
         super().__init__(parent, bg=theme.BG_PRIMARY)
         self.serial = serial_reader
-        self._show_status_lines = tk.BooleanVar(value=False)
+        self._show_status_lines = tk.BooleanVar(value=True)
         self._build()
 
     def _build(self):

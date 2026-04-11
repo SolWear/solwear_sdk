@@ -1,6 +1,7 @@
 """Status tab — live device dashboard."""
 import time
 import tkinter as tk
+from tkinter import simpledialog, messagebox
 
 from ui import theme
 
@@ -21,9 +22,10 @@ def _fmt_bytes(n):
 
 
 class StatusTab(tk.Frame):
-    def __init__(self, parent, state):
+    def __init__(self, parent, state, serial=None):
         super().__init__(parent, bg=theme.BG_PRIMARY)
         self.state = state
+        self.serial = serial
         self._build()
 
     def _card(self, parent, title):
@@ -38,10 +40,10 @@ class StatusTab(tk.Frame):
         outer = tk.Frame(self, bg=theme.BG_PRIMARY, padx=16, pady=16)
         outer.pack(fill=tk.BOTH, expand=True)
 
-        # Grid of cards: 2 cols x 3 rows
+        # Grid of cards: 2 cols x 4 rows
         for i in range(2):
             outer.grid_columnconfigure(i, weight=1, uniform="col")
-        for r in range(3):
+        for r in range(4):
             outer.grid_rowconfigure(r, weight=1, uniform="row")
 
         # Battery card
@@ -59,6 +61,25 @@ class StatusTab(tk.Frame):
                                          bg=theme.BG_CARD, fg=theme.TEXT_MUTED,
                                          font=theme.FONT_LABEL)
         self.bat_charge_label.pack(anchor="w", pady=(4, 0))
+        self.bat_cal_btn = tk.Button(
+            self.bat_card, text="Calibrate…", command=self._calibrate_battery,
+            bg=theme.BG_PRIMARY, fg=theme.ACCENT, bd=0, padx=10, pady=4,
+            activebackground=theme.ACCENT, activeforeground=theme.BG_PRIMARY,
+            font=theme.FONT_LABEL,
+        )
+        self.bat_cal_btn.pack(anchor="w", pady=(6, 0))
+
+        # Temperature card
+        self.temp_card = self._card(outer, "TEMPERATURE")
+        self.temp_card.grid(row=3, column=0, columnspan=2, sticky="nsew", padx=6, pady=6)
+        self.temp_label = tk.Label(self.temp_card, text="-- C",
+                                   bg=theme.BG_CARD, fg=theme.ACCENT_GREEN,
+                                   font=theme.FONT_BIG)
+        self.temp_label.pack(anchor="w", pady=(8, 0))
+        self.temp_sub = tk.Label(self.temp_card, text="Device-reported sensor",
+                                 bg=theme.BG_CARD, fg=theme.TEXT_MUTED,
+                                 font=theme.FONT_LABEL)
+        self.temp_sub.pack(anchor="w")
 
         # Heap card
         self.heap_card = self._card(outer, "FREE HEAP")
@@ -67,7 +88,7 @@ class StatusTab(tk.Frame):
                                    bg=theme.BG_CARD, fg=theme.ACCENT,
                                    font=theme.FONT_BIG)
         self.heap_label.pack(anchor="w", pady=(8, 0))
-        self.heap_pct_label = tk.Label(self.heap_card, text="of ~256 KB",
+        self.heap_pct_label = tk.Label(self.heap_card, text="free RAM estimate",
                                        bg=theme.BG_CARD, fg=theme.TEXT_MUTED,
                                        font=theme.FONT_LABEL)
         self.heap_pct_label.pack(anchor="w")
@@ -108,7 +129,7 @@ class StatusTab(tk.Frame):
                                    font=theme.FONT_HEADER)
         self.last_label.pack(anchor="w", pady=(8, 0))
         self.last_sub = tk.Label(self.last_card,
-                                 text="[STATUS] every ~5s from RP2040",
+                                 text="[STATUS] heartbeat from watch",
                                  bg=theme.BG_CARD, fg=theme.TEXT_MUTED,
                                  font=theme.FONT_LABEL)
         self.last_sub.pack(anchor="w")
@@ -132,8 +153,12 @@ class StatusTab(tk.Frame):
         # Heap
         heap = snap["heap_bytes"]
         self.heap_label.config(text=_fmt_bytes(heap))
-        pct_heap = (heap / 264192.0) * 100 if heap else 0
-        self.heap_pct_label.config(text=f"{pct_heap:.0f}% free of ~256 KB")
+        mcu = snap.get("mcu", "unknown")
+        if mcu == "rp2040":
+            pct_heap = (heap / 264192.0) * 100 if heap else 0
+            self.heap_pct_label.config(text=f"{pct_heap:.0f}% free of ~256 KB")
+        else:
+            self.heap_pct_label.config(text=f"mcu={mcu} (absolute free heap)")
 
         # Steps & uptime
         self.steps_label.config(text=f"{snap['steps']:,}")
@@ -142,7 +167,9 @@ class StatusTab(tk.Frame):
         # Connection
         if snap["connected"]:
             self.conn_main.config(text="Connected", fg=theme.ACCENT_GREEN)
-            self.conn_sub.config(text=f"Port: {snap['port']}")
+            self.conn_sub.config(
+                text=f"Port: {snap['port']} | {snap.get('prototype_name', 'Unknown prototype')}"
+            )
         else:
             self.conn_main.config(text="Disconnected", fg=theme.DANGER)
             self.conn_sub.config(text="No serial port open")
@@ -159,3 +186,40 @@ class StatusTab(tk.Frame):
                 self.last_label.config(fg=theme.ACCENT_GREEN)
         else:
             self.last_label.config(text="never", fg=theme.TEXT_MUTED)
+
+        # Temperature
+        t = snap.get("temperature_c")
+        if t is None:
+            self.temp_label.config(text="-- C", fg=theme.TEXT_MUTED)
+        else:
+            self.temp_label.config(text=f"{t:.1f} C")
+            if t > 65:
+                self.temp_label.config(fg=theme.DANGER)
+            elif t > 50:
+                self.temp_label.config(fg=theme.WARNING)
+            elif t > 40:
+                self.temp_label.config(fg=theme.ACCENT)
+            else:
+                self.temp_label.config(fg=theme.ACCENT_GREEN)
+
+    def _calibrate_battery(self):
+        if self.serial is None or not self.serial.is_running():
+            messagebox.showwarning(
+                "Not connected",
+                "Connect to the watch first, then click Calibrate."
+            )
+            return
+        v = simpledialog.askfloat(
+            "Calibrate battery",
+            "Measure the battery voltage with a multimeter and enter it (V):",
+            minvalue=2.5, maxvalue=4.5,
+        )
+        if v is None:
+            return
+        if not self.serial.write(f"calbat {v:.3f}\n"):
+            messagebox.showerror("Error", "Failed to send calibration command.")
+            return
+        messagebox.showinfo(
+            "Calibration sent",
+            f"Sent calbat {v:.3f}\nWatch the console for [CAL] confirmation.",
+        )

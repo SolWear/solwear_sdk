@@ -7,6 +7,7 @@ from core.device_state import DeviceState
 from core.serial_reader import SerialReader
 from ui import theme
 from ui.tab_console import ConsoleTab
+from ui.tab_control import ControlTab
 from ui.tab_status import StatusTab
 from ui.tab_settings import SettingsTab
 from ui.tab_firmware import FirmwareTab
@@ -133,11 +134,13 @@ class AppWindow:
         self.nb.pack(fill=tk.BOTH, expand=True, padx=8, pady=(8, 0))
 
         self.console_tab  = ConsoleTab(self.nb, self.serial)
-        self.status_tab   = StatusTab(self.nb, self.state)
-        self.settings_tab = SettingsTab(self.nb)
-        self.firmware_tab = FirmwareTab(self.nb, self.serial)
+        self.control_tab  = ControlTab(self.nb, self.state, self.serial)
+        self.status_tab   = StatusTab(self.nb, self.state, self.serial)
+        self.settings_tab = SettingsTab(self.nb, self.serial)
+        self.firmware_tab = FirmwareTab(self.nb, self.serial, self.state)
 
         self.nb.add(self.console_tab,  text="Console")
+        self.nb.add(self.control_tab,  text="Control")
         self.nb.add(self.status_tab,   text="Status")
         self.nb.add(self.settings_tab, text="Settings")
         self.nb.add(self.firmware_tab, text="Firmware")
@@ -179,7 +182,9 @@ class AppWindow:
             self.conn_label.config(text="● Disconnected", fg=theme.DANGER)
         self.fw_label.config(text=f"FW: {snap['fw_version']}")
 
+        self.control_tab.refresh(snap)
         self.status_tab.refresh(snap)
+        self.firmware_tab.refresh(snap)
 
         self.root.after(33, self._tick)
 
