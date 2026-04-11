@@ -2,6 +2,7 @@
 
 import tkinter as tk
 import time
+from datetime import datetime
 from tkinter import messagebox
 
 from ui import theme
@@ -99,10 +100,13 @@ class ControlTab(tk.Frame):
         row4 = tk.Frame(power, bg=theme.BG_CARD)
         row4.pack(anchor="w", pady=(6, 0))
         self._button(row4, "Clock Sync", "__clock_sync__").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(row4, "Clock 12H", "clock format 12").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(row4, "Clock 24H", "clock format 24").pack(side=tk.LEFT, padx=(0, 6))
         self._button(row4, "Face Next", "watchface next").pack(side=tk.LEFT, padx=(0, 6))
         self._button(row4, "Face 0", "set watchface 0").pack(side=tk.LEFT, padx=(0, 6))
         self._button(row4, "Face 1", "set watchface 1").pack(side=tk.LEFT, padx=(0, 6))
-        self._button(row4, "Face 2", "set watchface 2").pack(side=tk.LEFT)
+        self._button(row4, "Face 2", "set watchface 2").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(row4, "Face 3", "set watchface 3").pack(side=tk.LEFT)
 
         audio = self._card(outer, "AUDIO")
         audio.grid(row=1, column=0, sticky="nsew", padx=6, pady=6)
@@ -213,7 +217,9 @@ class ControlTab(tk.Frame):
             messagebox.showwarning("Not connected", "Connect to a device first.")
             return
         if command == "__clock_sync__":
-            epoch = int(time.time())
+            offset = datetime.now().astimezone().utcoffset()
+            offset_sec = int(offset.total_seconds()) if offset else 0
+            epoch = int(time.time()) + offset_sec
             command = f"clock sync {epoch}"
         if not self.serial.write(command + "\n"):
             self.status_label.config(text=f"Send failed: {command}", fg=theme.DANGER)
