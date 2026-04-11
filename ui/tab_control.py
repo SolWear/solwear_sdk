@@ -19,6 +19,15 @@ APP_COMMANDS = [
     ("Stats", "app stats"),
 ]
 
+TOUCH_PRESETS = [
+    ("Top Bar", "tap 100 12"),
+    ("Wallet", "tap 56 71"),
+    ("Health / Stats", "tap 144 71"),
+    ("NFC / Alarm", "tap 56 153"),
+    ("Settings", "tap 144 153"),
+    ("Bottom Home", "tap 100 185"),
+]
+
 
 class ControlTab(tk.Frame):
     def __init__(self, parent, state, serial_reader):
@@ -44,7 +53,7 @@ class ControlTab(tk.Frame):
 
         for i in range(2):
             outer.grid_columnconfigure(i, weight=1, uniform="col")
-        for i in range(3):
+        for i in range(4):
             outer.grid_rowconfigure(i, weight=1, uniform="row")
 
         info = self._card(outer, "CONNECTED PROTOTYPE")
@@ -134,8 +143,33 @@ class ControlTab(tk.Frame):
             activebackground=theme.ACCENT_GREEN,
         ).pack(side=tk.LEFT, padx=8)
 
+        touch = self._card(outer, "TOUCH PAD")
+        touch.grid(row=2, column=0, sticky="nsew", padx=6, pady=6)
+        touch_grid = tk.Frame(touch, bg=theme.BG_CARD)
+        touch_grid.pack(fill=tk.X, pady=(8, 0))
+
+        for idx, (label, cmd) in enumerate(TOUCH_PRESETS):
+            tk.Button(
+                touch_grid,
+                text=label,
+                command=lambda c=cmd: self._send(c),
+                bg=theme.BG_INPUT,
+                fg=theme.TEXT_PRIMARY,
+                bd=0,
+                padx=12,
+                pady=8,
+                activebackground=theme.ACCENT,
+            ).grid(row=idx // 2, column=idx % 2, padx=4, pady=4, sticky="ew")
+            touch_grid.grid_columnconfigure(idx % 2, weight=1)
+
+        nav = tk.Frame(touch, bg=theme.BG_CARD)
+        nav.pack(anchor="w", pady=(8, 0))
+        self._button(nav, "Back", "nav back").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(nav, "Home", "nav home").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(nav, "Watchface", "app watchface").pack(side=tk.LEFT)
+
         apps = self._card(outer, "APPS")
-        apps.grid(row=2, column=0, columnspan=2, sticky="nsew", padx=6, pady=6)
+        apps.grid(row=2, column=1, sticky="nsew", padx=6, pady=6)
         apps_grid = tk.Frame(apps, bg=theme.BG_CARD)
         apps_grid.pack(fill=tk.X, pady=(8, 0))
         for idx, (label, cmd) in enumerate(APP_COMMANDS):
@@ -159,7 +193,7 @@ class ControlTab(tk.Frame):
             fg=theme.TEXT_MUTED,
             font=theme.FONT_LABEL,
         )
-        self.status_label.grid(row=3, column=0, columnspan=2, sticky="w", padx=6, pady=(8, 0))
+        self.status_label.grid(row=4, column=0, columnspan=2, sticky="w", padx=6, pady=(8, 0))
 
     def _button(self, parent, title, cmd, danger=False):
         return tk.Button(
