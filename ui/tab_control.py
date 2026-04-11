@@ -1,6 +1,7 @@
 """Watch Control tab - quick remote actions for connected prototypes."""
 
 import tkinter as tk
+import time
 from tkinter import messagebox
 
 from ui import theme
@@ -80,14 +81,28 @@ class ControlTab(tk.Frame):
         self._button(row2, "Back", "nav back").pack(side=tk.LEFT, padx=(0, 6))
         self._button(row2, "Home", "nav home").pack(side=tk.LEFT)
 
+        row3 = tk.Frame(power, bg=theme.BG_CARD)
+        row3.pack(anchor="w", pady=(6, 0))
+        self._button(row3, "E-ink Test", "eink test").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(row3, "E-ink Clear", "eink clear").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(row3, "Display Probe", "display probe").pack(side=tk.LEFT)
+
+        row4 = tk.Frame(power, bg=theme.BG_CARD)
+        row4.pack(anchor="w", pady=(6, 0))
+        self._button(row4, "Clock Sync", "__clock_sync__").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(row4, "Face Next", "watchface next").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(row4, "Face 0", "set watchface 0").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(row4, "Face 1", "set watchface 1").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(row4, "Face 2", "set watchface 2").pack(side=tk.LEFT)
+
         audio = self._card(outer, "AUDIO")
         audio.grid(row=1, column=0, sticky="nsew", padx=6, pady=6)
-        row3 = tk.Frame(audio, bg=theme.BG_CARD)
-        row3.pack(anchor="w", pady=(8, 0))
-        self._button(row3, "Buzz test", "buzz test").pack(side=tk.LEFT, padx=(0, 6))
-        self._button(row3, "Buzz alarm", "buzz alarm").pack(side=tk.LEFT, padx=(0, 6))
-        self._button(row3, "Buzz ON", "buzz on").pack(side=tk.LEFT, padx=(0, 6))
-        self._button(row3, "Buzz OFF", "buzz off").pack(side=tk.LEFT)
+        row_audio = tk.Frame(audio, bg=theme.BG_CARD)
+        row_audio.pack(anchor="w", pady=(8, 0))
+        self._button(row_audio, "Buzz test", "buzz test").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(row_audio, "Buzz alarm", "buzz alarm").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(row_audio, "Buzz ON", "buzz on").pack(side=tk.LEFT, padx=(0, 6))
+        self._button(row_audio, "Buzz OFF", "buzz off").pack(side=tk.LEFT)
 
         brightness = self._card(outer, "BRIGHTNESS")
         brightness.grid(row=1, column=1, sticky="nsew", padx=6, pady=6)
@@ -163,6 +178,9 @@ class ControlTab(tk.Frame):
         if self.serial is None or not self.serial.is_running():
             messagebox.showwarning("Not connected", "Connect to a device first.")
             return
+        if command == "__clock_sync__":
+            epoch = int(time.time())
+            command = f"clock sync {epoch}"
         if not self.serial.write(command + "\n"):
             self.status_label.config(text=f"Send failed: {command}", fg=theme.DANGER)
             return

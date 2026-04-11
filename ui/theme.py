@@ -1,38 +1,38 @@
-"""Color theme matching SolWearOS dark UI."""
+"""Visual theme for a modern dark SolWear desktop look."""
 
 # Backgrounds
-BG_PRIMARY   = "#0a0a0f"
-BG_SECONDARY = "#15151c"
-BG_CARD      = "#1f1f29"
-BG_INPUT     = "#10101a"
+BG_PRIMARY   = "#0d1114"
+BG_SECONDARY = "#141a1f"
+BG_CARD      = "#1a2228"
+BG_INPUT     = "#11171c"
 
 # Text
-TEXT_PRIMARY   = "#ffffff"
-TEXT_SECONDARY = "#b0b0c0"
-TEXT_MUTED     = "#7a7a8c"
+TEXT_PRIMARY   = "#f3f6f8"
+TEXT_SECONDARY = "#c6d0d6"
+TEXT_MUTED     = "#85929b"
 
 # Accents
-ACCENT       = "#00c8ff"   # cyan
-ACCENT_SOL   = "#9945ff"   # Solana purple
-ACCENT_GREEN = "#14f195"   # Solana green
+ACCENT       = "#e8eef2"   # bright neutral
+ACCENT_SOL   = "#ff4b4b"   # red indicator glow
+ACCENT_GREEN = "#1ac486"   # functional green
 
 # Status colors
-SUCCESS = "#00d26a"
-WARNING = "#ffb020"
-DANGER  = "#ff4757"
-INFO    = "#3498db"
+SUCCESS = "#17a673"
+WARNING = "#cf8a00"
+DANGER  = "#d93737"
+INFO    = "#2f6ea5"
 
 # Log line colors (by prefix)
 LOG_HAL    = ACCENT
 LOG_CORE   = ACCENT_GREEN
 LOG_BATT   = WARNING
 LOG_STATUS = ACCENT_SOL
-LOG_BOOT   = "#ffd700"
-LOG_APP    = "#5dade2"
+LOG_BOOT   = "#b4bec6"
+LOG_APP    = "#79b4e3"
 LOG_ERROR  = DANGER
 LOG_PLAIN  = TEXT_SECONDARY
 
-FONT_MONO   = ("Consolas", 10)
-FONT_HEADER = ("Segoe UI", 14, "bold")
-FONT_LABEL  = ("Segoe UI", 10)
-FONT_BIG    = ("Segoe UI", 24, "bold")
+FONT_MONO   = ("Cascadia Mono", 10)
+FONT_HEADER = ("Bahnschrift", 15, "bold")
+FONT_LABEL  = ("Bahnschrift", 10)
+FONT_BIG    = ("Bahnschrift", 24, "bold")
