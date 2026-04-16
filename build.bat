@@ -15,15 +15,15 @@ echo.
 
 if not exist .venv (
     echo [1/4] Creating venv...
-    python -m venv .venv
+    python3 -m venv .venv
     if errorlevel 1 goto :err
 )
 
 echo [2/4] Installing dependencies...
 call .venv\Scripts\activate.bat
-python -m pip install --upgrade pip >nul
-python -m pip install -r requirements.txt
-python -m pip install pyinstaller
+python3 -m pip install --upgrade pip >nul
+python3 -m pip install -r requirements.txt
+python3 -m pip install pyinstaller
 if errorlevel 1 goto :err
 
 echo [3/4] Cleaning previous build...
@@ -32,7 +32,7 @@ if exist dist  rmdir /s /q dist
 if exist SolWearServiceTool.spec del SolWearServiceTool.spec
 
 echo [4/4] Building exe with PyInstaller...
-pyinstaller ^
+python3 -m PyInstaller ^
     --noconfirm ^
     --onefile ^
     --windowed ^

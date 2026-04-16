@@ -29,6 +29,22 @@ PROTOTYPES = {
         "flash": "serial",
         "caps": {"status", "watch-control", "apps"},
     },
+    "prototype-e-esp32s3-lcd13": {
+        "name": "Prototype E (ESP32-S3 + LCD ST7789 240x240)",
+        "mcu": "esp32s3",
+        "display": "st7789-240x240-grayscale", 
+        "flash": "serial",
+        "caps": {"status", "watch-control", "apps", "nfc"},
+        "pinout": {
+            "nfc_pn532": {"VCC": "3.3v", "GND": "GND", "SCL": "GP7", "SDA": "GP8"},
+            "display_st7789": {
+                "GND": "GND", "VCC": "3.3v", "SCL": "GP1", "SDA": "GP2", 
+                "RES": "GP3", "DC": "GP4", "BLK": "GP5"
+            },
+            "buttons": {"K1_UP": "GP11", "K2_DOWN": "GP10", "K3_HASH": "GP9", "K4_STAR": "GP6"},
+            "power_tp4056": {"OUT+": "5v", "OUT-": "GND"}
+        }
+    },
 }
 
 

@@ -99,6 +99,7 @@ class ControlTab(tk.Frame):
 
         row4 = tk.Frame(power, bg=theme.BG_CARD)
         row4.pack(anchor="w", pady=(6, 0))
+        self._button(row4, "GM Solana", "__gm_solana__").pack(side=tk.LEFT, padx=(0, 6))
         self._button(row4, "Clock Sync", "__clock_sync__").pack(side=tk.LEFT, padx=(0, 6))
         self._button(row4, "Clock 12H", "clock format 12").pack(side=tk.LEFT, padx=(0, 6))
         self._button(row4, "Clock 24H", "clock format 24").pack(side=tk.LEFT, padx=(0, 6))
@@ -212,14 +213,33 @@ class ControlTab(tk.Frame):
             activebackground=theme.WARNING if danger else theme.ACCENT,
         )
 
+    def _local_epoch(self):
+        offset = datetime.now().astimezone().utcoffset()
+        offset_sec = int(offset.total_seconds()) if offset else 0
+        return int(time.time()) + offset_sec
+
     def _send(self, command):
         if self.serial is None or not self.serial.is_running():
             messagebox.showwarning("Not connected", "Connect to a device first.")
             return
+        if command == "__gm_solana__":
+            epoch = self._local_epoch()
+            sequence = [
+                f"clock sync {epoch}\n",
+                "set watchface 3\n",
+                "app watchface\n",
+            ]
+            for cmd in sequence:
+                if not self.serial.write(cmd):
+                    self.status_label.config(text=f"Send failed: {cmd.strip()}", fg=theme.DANGER)
+                    return
+            self.status_label.config(
+                text=f"Sent: clock sync {epoch} + set watchface 3 + app watchface",
+                fg=theme.ACCENT_GREEN,
+            )
+            return
         if command == "__clock_sync__":
-            offset = datetime.now().astimezone().utcoffset()
-            offset_sec = int(offset.total_seconds()) if offset else 0
-            epoch = int(time.time()) + offset_sec
+            epoch = self._local_epoch()
             command = f"clock sync {epoch}"
         if not self.serial.write(command + "\n"):
             self.status_label.config(text=f"Send failed: {command}", fg=theme.DANGER)

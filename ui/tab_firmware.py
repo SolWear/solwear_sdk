@@ -10,6 +10,8 @@ import threading
 import time
 import tkinter as tk
 from tkinter import filedialog
+import subprocess
+import sys
 
 from ui import theme
 
@@ -73,34 +75,38 @@ class FirmwareTab(tk.Frame):
         # File picker
         file_card = tk.Frame(outer, bg=theme.BG_CARD, padx=14, pady=12)
         file_card.pack(fill=tk.X, pady=4)
-        tk.Label(file_card, text="UF2 File:", bg=theme.BG_CARD,
+        tk.Label(file_card, text="Firmware File (.uf2 or .bin):", bg=theme.BG_CARD,
                  fg=theme.TEXT_MUTED, font=theme.FONT_LABEL).pack(anchor="w")
         self.path_label = tk.Label(file_card, text="(none selected)",
                                    bg=theme.BG_CARD, fg=theme.TEXT_PRIMARY,
                                    font=theme.FONT_MONO, anchor="w")
         self.path_label.pack(fill=tk.X, pady=(2, 6))
-        tk.Button(file_card, text="Browse...", command=self._pick_uf2,
+        tk.Button(file_card, text="Browse...", command=self._pick_firmware,
                   bg=theme.ACCENT, fg=theme.BG_PRIMARY, bd=0, padx=12, pady=4,
                   activebackground=theme.ACCENT_GREEN).pack(anchor="w")
 
-        # Drive picker
-        drive_card = tk.Frame(outer, bg=theme.BG_CARD, padx=14, pady=12)
-        drive_card.pack(fill=tk.X, pady=8)
-        tk.Label(drive_card, text="RPI-RP2 Drive:", bg=theme.BG_CARD,
+        # Port/Drive picker
+        target_card = tk.Frame(outer, bg=theme.BG_CARD, padx=14, pady=12)
+        target_card.pack(fill=tk.X, pady=8)
+        tk.Label(target_card, text="Target (Drive / Serial Port):", bg=theme.BG_CARD,
                  fg=theme.TEXT_MUTED, font=theme.FONT_LABEL).pack(anchor="w")
 
-        row = tk.Frame(drive_card, bg=theme.BG_CARD)
+        row = tk.Frame(target_card, bg=theme.BG_CARD)
         row.pack(fill=tk.X, pady=6)
 
-        self.drive_var = tk.StringVar()
-        self.drive_label = tk.Label(row, textvariable=self.drive_var,
+        self.target_var = tk.StringVar()
+        self.target_entry = tk.Entry(row, textvariable=self.target_var,
                                     bg=theme.BG_INPUT, fg=theme.ACCENT_GREEN,
-                                    font=theme.FONT_MONO, padx=10, pady=6, anchor="w")
-        self.drive_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
+                                    font=theme.FONT_MONO, relief=tk.FLAT)
+        self.target_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=4)
 
-        tk.Button(row, text="↻ Rescan", command=self._refresh_drives,
+        tk.Button(row, text="↻ Rescan RP2 Drives", command=self._refresh_drives,
                   bg=theme.BG_SECONDARY, fg=theme.ACCENT, bd=0, padx=12,
-                  activebackground=theme.ACCENT).pack(side=tk.RIGHT, padx=8)
+                  activebackground=theme.ACCENT).pack(side=tk.RIGHT, padx=4)
+
+        tk.Button(row, text="↻ Get Serial Port", command=self._refresh_serial,
+                  bg=theme.BG_SECONDARY, fg=theme.ACCENT, bd=0, padx=12,
+                  activebackground=theme.ACCENT).pack(side=tk.RIGHT, padx=4)
 
         # Action buttons
         action_row = tk.Frame(outer, bg=theme.BG_PRIMARY)
@@ -123,22 +129,31 @@ class FirmwareTab(tk.Frame):
                                        fg=theme.TEXT_MUTED, font=theme.FONT_LABEL)
         self.progress_label.pack(anchor="w", pady=10)
 
-    def _pick_uf2(self):
+    def _pick_firmware(self):
         path = filedialog.askopenfilename(
-            filetypes=[("UF2 firmware", "*.uf2"), ("All files", "*.*")],
+            filetypes=[("Firmware files", "*.uf2 *.bin"), ("UF2 files", "*.uf2"), ("BIN files", "*.bin"), ("All files", "*.*")],
         )
         if path:
-            self.uf2_path = path
+            self.firmware_path = path
             self.path_label.config(text=path)
 
     def _refresh_drives(self):
         drives = find_rpi_rp2_drives()
         if drives:
-            self.drive_var.set(drives[0])
-            self.drive_label.config(fg=theme.ACCENT_GREEN)
+            self.target_var.set(drives[0])
+            self.target_entry.config(fg=theme.ACCENT_GREEN)
         else:
-            self.drive_var.set("(no RPI-RP2 drive detected)")
-            self.drive_label.config(fg=theme.TEXT_MUTED)
+            self.target_var.set("No RPI-RP2 drive detected")
+            self.target_entry.config(fg=theme.TEXT_MUTED)
+
+    def _refresh_serial(self):
+        port = self.serial.port if self.serial else None
+        if port:
+            self.target_var.set(port)
+            self.target_entry.config(fg=theme.ACCENT_GREEN)
+        else:
+            self.target_var.set("COMx (Enter port manually)")
+            self.target_entry.config(fg=theme.TEXT_MUTED)
 
     def _reboot_bootsel(self):
         # Try sending a special serial command — firmware can act on it,
@@ -153,37 +168,33 @@ class FirmwareTab(tk.Frame):
             )
 
     def _flash(self):
-        if self.flash_method != "uf2":
-            self.progress_label.config(
-                text="This prototype uses serial flashing. Use your ESP32 flasher workflow.",
-                fg=theme.WARNING,
-            )
-            return
+        if self.flash_method == "serial":
+            self._flash_serial()
+        else:
+            self._flash_uf2()
 
-        drives = find_rpi_rp2_drives()
-        if not drives:
-            self.progress_label.config(text="No RPI-RP2 drive found", fg=theme.DANGER)
+    def _flash_uf2(self):
+        target_dir = self.target_var.get().strip()
+        if not target_dir or not os.path.exists(target_dir):
+            self.progress_label.config(text="Invalid RPI-RP2 drive selected", fg=theme.DANGER)
             return
-        if not self.uf2_path or not os.path.isfile(self.uf2_path):
+        if not hasattr(self, 'firmware_path') or not self.firmware_path or not os.path.isfile(self.firmware_path):
             self.progress_label.config(text="Pick a .uf2 file first", fg=theme.DANGER)
             return
 
-        target = os.path.join(drives[0], os.path.basename(self.uf2_path))
+        target_file = os.path.join(target_dir, os.path.basename(self.firmware_path))
         self.flash_btn.config(state=tk.DISABLED)
-        self.progress_label.config(text=f"Flashing → {target}", fg=theme.ACCENT)
+        self.progress_label.config(text=f"Flashing UF2 → {target_file}", fg=theme.ACCENT)
 
         def worker():
             try:
-                shutil.copy2(self.uf2_path, target)
-                # Drive disappears immediately on success — that's expected.
+                shutil.copy2(self.firmware_path, target_file)
                 self._ui(lambda: self.progress_label.config(
                     text="Flash complete — device rebooting",
                     fg=theme.ACCENT_GREEN,
                 ))
             except Exception as e:
-                # On Windows the drive often unmounts mid-copy and shutil raises;
-                # this is actually the success path, so check size first.
-                if os.path.getsize(self.uf2_path) > 0:
+                if os.path.getsize(self.firmware_path) > 0:
                     self._ui(lambda: self.progress_label.config(
                         text=f"Flash sent (drive unmounted): {e}",
                         fg=theme.ACCENT_GREEN,
@@ -196,6 +207,46 @@ class FirmwareTab(tk.Frame):
                 time.sleep(0.5)
                 self._ui(lambda: self.flash_btn.config(state=tk.NORMAL))
                 self._ui(self._refresh_drives)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _flash_serial(self):
+        port = self.target_var.get().strip()
+        if not port or port.startswith("No") or port.startswith("COMx"):
+            self.progress_label.config(text="Specify a valid COM port", fg=theme.DANGER)
+            return
+        if not hasattr(self, 'firmware_path') or not self.firmware_path or not os.path.isfile(self.firmware_path):
+            self.progress_label.config(text="Pick a .bin file first", fg=theme.DANGER)
+            return
+
+        self.flash_btn.config(state=tk.DISABLED)
+        self.progress_label.config(text=f"Flashing Serial → {port}...", fg=theme.ACCENT)
+
+        def worker():
+            try:
+                import esptool
+                # Use basic esptool syntax to write app bin
+                # Example: esptool.py --port COMX write_flash 0x10000 firmware.bin
+                cmd = [sys.executable, "-m", "esptool", "--port", port, "--baud", "460800", "write_flash", "-z", "0x10000", self.firmware_path]
+                self._ui(lambda: self.progress_label.config(text=f"Running esptool on {port}..."))
+                result = subprocess.run(cmd, capture_output=True, text=True)
+                if result.returncode == 0:
+                    self._ui(lambda: self.progress_label.config(
+                        text="Serial Flash complete",
+                        fg=theme.ACCENT_GREEN,
+                    ))
+                else:
+                    self._ui(lambda: self.progress_label.config(
+                        text="Flash failed. Check console.", fg=theme.DANGER,
+                    ))
+                    print(result.stdout)
+                    print(result.stderr)
+            except Exception as e:
+                self._ui(lambda: self.progress_label.config(
+                    text=f"Flash error: {e}", fg=theme.DANGER,
+                ))
+            finally:
+                self._ui(lambda: self.flash_btn.config(state=tk.NORMAL))
 
         threading.Thread(target=worker, daemon=True).start()
 
