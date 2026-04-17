@@ -222,31 +222,68 @@ class FirmwareTab(tk.Frame):
         self.flash_btn.config(state=tk.DISABLED)
         self.progress_label.config(text=f"Flashing Serial → {port}...", fg=theme.ACCENT)
 
+        was_connected = self.serial.is_running() if self.serial else False
+        if was_connected:
+            self.serial.disconnect()
+
         def worker():
             try:
-                import esptool
-                # Use basic esptool syntax to write app bin
-                # Example: esptool.py --port COMX write_flash 0x10000 firmware.bin
-                cmd = [sys.executable, "-m", "esptool", "--port", port, "--baud", "460800", "write_flash", "-z", "0x10000", self.firmware_path]
-                self._ui(lambda: self.progress_label.config(text=f"Running esptool on {port}..."))
-                result = subprocess.run(cmd, capture_output=True, text=True)
-                if result.returncode == 0:
+                chip = "esp32s3"
+                if self.state is not None:
+                    snap = self.state.snapshot()
+                    mcu = (snap.get("mcu") or "").lower()
+                    if "esp32s3" in mcu:
+                        chip = "esp32s3"
+                    elif "esp32" in mcu:
+                        chip = "esp32"
+                cmd = [
+                    sys.executable, "-m", "esptool",
+                    "--chip", chip,
+                    "--port", port,
+                    "--baud", "921600",
+                    "--before", "default_reset",
+                    "--after", "hard_reset",
+                    "write_flash", "-z",
+                    "--flash_mode", "dio",
+                    "--flash_freq", "80m",
+                    "0x10000", self.firmware_path,
+                ]
+                self._ui(lambda: self.progress_label.config(
+                    text=f"esptool {chip} → {port} @ 921600…", fg=theme.ACCENT))
+                proc = subprocess.Popen(
+                    cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    text=True, bufsize=1,
+                )
+                last = ""
+                for line in proc.stdout:
+                    line = line.rstrip()
+                    if not line:
+                        continue
+                    last = line
+                    if "%" in line or line.startswith("Writing") or line.startswith("Wrote"):
+                        self._ui(lambda t=line: self.progress_label.config(text=t))
+                proc.wait()
+                if proc.returncode == 0:
                     self._ui(lambda: self.progress_label.config(
-                        text="Serial Flash complete",
+                        text="Flash complete — device rebooting",
                         fg=theme.ACCENT_GREEN,
                     ))
                 else:
-                    self._ui(lambda: self.progress_label.config(
-                        text="Flash failed. Check console.", fg=theme.DANGER,
+                    self._ui(lambda t=last: self.progress_label.config(
+                        text=f"Flash failed: {t}", fg=theme.DANGER,
                     ))
-                    print(result.stdout)
-                    print(result.stderr)
             except Exception as e:
                 self._ui(lambda: self.progress_label.config(
                     text=f"Flash error: {e}", fg=theme.DANGER,
                 ))
             finally:
                 self._ui(lambda: self.flash_btn.config(state=tk.NORMAL))
+                if was_connected:
+                    time.sleep(1.0)
+                    try:
+                        self.serial.connect(port)
+                    except Exception:
+                        pass
 
         threading.Thread(target=worker, daemon=True).start()
 

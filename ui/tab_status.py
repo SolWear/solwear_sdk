@@ -26,6 +26,7 @@ class StatusTab(tk.Frame):
         super().__init__(parent, bg=theme.BG_PRIMARY)
         self.state = state
         self.serial = serial
+        self._volt_history = []
         self._build()
 
     def _card(self, parent, title):
@@ -61,6 +62,11 @@ class StatusTab(tk.Frame):
                                          bg=theme.BG_CARD, fg=theme.TEXT_MUTED,
                                          font=theme.FONT_LABEL)
         self.bat_charge_label.pack(anchor="w", pady=(4, 0))
+        self.bat_spark = tk.Canvas(
+            self.bat_card, height=36, bg=theme.BG_PRIMARY,
+            highlightthickness=0, bd=0,
+        )
+        self.bat_spark.pack(fill=tk.X, pady=(6, 0))
         self.bat_cal_btn = tk.Button(
             self.bat_card, text="Calibrate…", command=self._calibrate_battery,
             bg=theme.BG_PRIMARY, fg=theme.ACCENT, bd=0, padx=10, pady=4,
@@ -150,6 +156,13 @@ class StatusTab(tk.Frame):
         else:
             self.bat_charge_label.config(text="Discharging", fg=theme.TEXT_MUTED)
 
+        volt = snap.get("battery_volt", 0.0)
+        if volt > 0 and (not self._volt_history or self._volt_history[-1] != volt):
+            self._volt_history.append(volt)
+            if len(self._volt_history) > 60:
+                self._volt_history = self._volt_history[-60:]
+            self._draw_spark()
+
         # Heap
         heap = snap["heap_bytes"]
         self.heap_label.config(text=_fmt_bytes(heap))
@@ -201,6 +214,25 @@ class StatusTab(tk.Frame):
                 self.temp_label.config(fg=theme.ACCENT)
             else:
                 self.temp_label.config(fg=theme.ACCENT_GREEN)
+
+    def _draw_spark(self):
+        c = self.bat_spark
+        c.delete("all")
+        w = c.winfo_width() or 240
+        h = c.winfo_height() or 36
+        pts = self._volt_history
+        if len(pts) < 2:
+            return
+        lo = min(pts + [3.2])
+        hi = max(pts + [4.3])
+        span = max(hi - lo, 0.1)
+        step = w / max(len(pts) - 1, 1)
+        coords = []
+        for i, v in enumerate(pts):
+            x = i * step
+            y = h - ((v - lo) / span) * (h - 4) - 2
+            coords.extend([x, y])
+        c.create_line(*coords, fill=theme.ACCENT_GREEN, width=2, smooth=True)
 
     def _calibrate_battery(self):
         if self.serial is None or not self.serial.is_running():

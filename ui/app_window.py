@@ -110,6 +110,12 @@ class AppWindow:
                   activebackground=theme.BG_SECONDARY, activeforeground=theme.ACCENT
                   ).pack(side=tk.LEFT, padx=4)
 
+        tk.Button(inner, text="⚡ Quick Connect", command=self._quick_connect,
+                  bg=theme.BG_INPUT, fg=theme.ACCENT_GREEN, bd=0, padx=10,
+                  activebackground=theme.BG_SECONDARY, activeforeground=theme.ACCENT_GREEN,
+                  font=theme.FONT_LABEL
+                  ).pack(side=tk.LEFT, padx=4)
+
         self.connect_btn = tk.Button(
             inner, text="Connect", command=self._toggle_connect,
             bg=theme.ACCENT_SOL, fg=theme.BG_SECONDARY, bd=0, padx=14, pady=4,
@@ -142,6 +148,20 @@ class AppWindow:
                 epoch = int(time.time()) + offset_sec
                 if self.serial.write(f"clock sync {epoch}\n"):
                     self.log_queue.put(("info", f"Auto clock sync: {epoch}"))
+
+    def _quick_connect(self):
+        from core.serial_reader import detect_solwear_ports
+        if self.serial.is_running():
+            self.log_queue.put(("info", "Already connected"))
+            return
+        candidates = detect_solwear_ports()
+        if not candidates:
+            self.log_queue.put(("error", "No SolWear board detected (checked VID:PID)"))
+            return
+        device, vid, pid, desc = candidates[0]
+        self.port_var.set(device)
+        self.log_queue.put(("info", f"Quick connect: {device} [{vid:04X}:{pid:04X}] {desc}"))
+        self._toggle_connect()
 
     # ---------- notebook ----------
     def _build_notebook(self):

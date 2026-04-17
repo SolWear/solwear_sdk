@@ -30,20 +30,40 @@ PROTOTYPES = {
         "caps": {"status", "watch-control", "apps"},
     },
     "prototype-e-esp32s3-lcd13": {
-        "name": "Prototype E (ESP32-S3 + LCD ST7789 240x240)",
+        "name": "Prototype 2 (ESP32-S3 + ST7789 240x240 color IPS)",
         "mcu": "esp32s3",
-        "display": "st7789-240x240-grayscale", 
+        "display": "st7789-240x240-color",
         "flash": "serial",
-        "caps": {"status", "watch-control", "apps", "nfc"},
+        "caps": {"status", "watch-control", "apps", "nfc", "battery", "charging"},
         "pinout": {
-            "nfc_pn532": {"VCC": "3.3v", "GND": "GND", "SCL": "GP7", "SDA": "GP8"},
+            "nfc_pn532": {"VCC": "3.3v", "GND": "GND", "SCL": "GP6", "SDA": "GP5"},
             "display_st7789": {
-                "GND": "GND", "VCC": "3.3v", "SCL": "GP1", "SDA": "GP2", 
-                "RES": "GP3", "DC": "GP4", "BLK": "GP5"
+                "GND": "GND", "VCC": "3.3v", "SCL": "GP3", "SDA": "GP4",
+                "RES": "GP7", "DC": "GP8", "BLK": "GP9",
             },
-            "buttons": {"K1_UP": "GP11", "K2_DOWN": "GP10", "K3_HASH": "GP9", "K4_STAR": "GP6"},
-            "power_tp4056": {"OUT+": "5v", "OUT-": "GND"}
-        }
+            "buttons": {"K1_UP": "GP13", "K2_DOWN": "GP12", "K3_HASH": "GP11", "K4_STAR": "GP10"},
+            "battery_adc": {"PIN": "GP2", "DIVIDER": "100K/100K (ratio 2.0)"},
+            "power_tp4056": {"OUT+": "5V", "OUT-": "GND", "B+": "LW 303040 3.7V 350mAh"},
+        },
+        "usb_vid_pid": [("303A", "4001"), ("303A", "1001")],
+    },
+    "prototype-2-esp32s3-lcd13": {
+        "name": "Prototype 2 (ESP32-S3 + ST7789 240x240 color IPS)",
+        "mcu": "esp32s3",
+        "display": "st7789-240x240-color",
+        "flash": "serial",
+        "caps": {"status", "watch-control", "apps", "nfc", "battery", "charging"},
+        "pinout": {
+            "nfc_pn532": {"VCC": "3.3v", "GND": "GND", "SCL": "GP6", "SDA": "GP5"},
+            "display_st7789": {
+                "GND": "GND", "VCC": "3.3v", "SCL": "GP3", "SDA": "GP4",
+                "RES": "GP7", "DC": "GP8", "BLK": "GP9",
+            },
+            "buttons": {"K1_UP": "GP13", "K2_DOWN": "GP12", "K3_HASH": "GP11", "K4_STAR": "GP10"},
+            "battery_adc": {"PIN": "GP2", "DIVIDER": "100K/100K (ratio 2.0)"},
+            "power_tp4056": {"OUT+": "5V", "OUT-": "GND", "B+": "LW 303040 3.7V 350mAh"},
+        },
+        "usb_vid_pid": [("303A", "4001"), ("303A", "1001")],
     },
 }
 

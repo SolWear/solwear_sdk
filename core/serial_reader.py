@@ -67,6 +67,36 @@ def list_serial_ports():
     return [p.device for p in list_ports.comports()]
 
 
+# Known USB VID:PID pairs that identify SolWear prototypes.
+# 0x303A = Espressif (ESP32-S3 USB CDC native); 0x2E8A = Raspberry Pi (RP2040).
+_SOLWEAR_VID_PIDS = {
+    (0x303A, 0x4001),  # ESP32-S3 Board CDC (Lolin S3 Mini / S3-Zero)
+    (0x303A, 0x1001),  # ESP32-S3 generic
+    (0x2E8A, 0x000A),  # RP2040 (Pico)
+    (0x2E8A, 0x0003),  # RP2040 BOOTSEL
+}
+
+
+def detect_solwear_ports():
+    """Return a list of (device, vid, pid, description) for likely SolWear boards.
+
+    Ordered: ESP32-S3 CDC first, then RP2040, then everything else matching.
+    """
+    if list_ports is None:
+        return []
+    out = []
+    for p in list_ports.comports():
+        vid = getattr(p, "vid", None)
+        pid = getattr(p, "pid", None)
+        if vid is None or pid is None:
+            continue
+        if (vid, pid) in _SOLWEAR_VID_PIDS:
+            out.append((p.device, vid, pid, p.description or ""))
+    # Sort: ESP32-S3 (0x303A) first, then RP2040
+    out.sort(key=lambda x: (0 if x[1] == 0x303A else 1, x[0]))
+    return out
+
+
 class SerialReader:
     def __init__(self, state, log_queue):
         self.state = state
