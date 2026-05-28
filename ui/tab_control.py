@@ -2,7 +2,6 @@
 
 import tkinter as tk
 import time
-from datetime import datetime
 from tkinter import messagebox
 
 from ui import theme
@@ -214,9 +213,7 @@ class ControlTab(tk.Frame):
         )
 
     def _local_epoch(self):
-        offset = datetime.now().astimezone().utcoffset()
-        offset_sec = int(offset.total_seconds()) if offset else 0
-        return int(time.time()) + offset_sec
+        return int(time.time())
 
     def _send(self, command):
         if self.serial is None or not self.serial.is_running():

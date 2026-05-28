@@ -83,6 +83,13 @@ GENERIC_BY_MCU = {
         "flash": "serial",
         "caps": {"status", "watch-control", "apps"},
     },
+    "esp32s3": {
+        "name": "ESP32-S3 prototype",
+        "mcu": "esp32s3",
+        "display": "unknown",
+        "flash": "serial",
+        "caps": {"status", "watch-control", "apps"},
+    },
 }
 
 

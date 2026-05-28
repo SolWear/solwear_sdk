@@ -1,34 +1,34 @@
 """Visual theme for a modern dark SolWear desktop look."""
 
 # Backgrounds
-BG_PRIMARY   = "#0d1114"
-BG_SECONDARY = "#141a1f"
-BG_CARD      = "#1a2228"
-BG_INPUT     = "#11171c"
+BG_PRIMARY   = "#050510"  # Deep dark base
+BG_SECONDARY = "#0d0e1b"
+BG_CARD      = "#131422"
+BG_INPUT     = "#080911"
 
 # Text
-TEXT_PRIMARY   = "#f3f6f8"
-TEXT_SECONDARY = "#c6d0d6"
-TEXT_MUTED     = "#85929b"
+TEXT_PRIMARY   = "#ffffff"
+TEXT_SECONDARY = "#a0a4b8"
+TEXT_MUTED     = "#6e738d"
 
 # Accents
-ACCENT       = "#e8eef2"   # bright neutral
-ACCENT_SOL   = "#ff4b4b"   # red indicator glow
-ACCENT_GREEN = "#1ac486"   # functional green
+ACCENT       = "#14F195"   # Solana Green
+ACCENT_SOL   = "#9945FF"   # Solana Purple
+ACCENT_GREEN = "#14F195"   # functional green
 
 # Status colors
-SUCCESS = "#17a673"
-WARNING = "#cf8a00"
-DANGER  = "#d93737"
-INFO    = "#2f6ea5"
+SUCCESS = "#14F195"
+WARNING = "#FACA15"
+DANGER  = "#FF4B4B"
+INFO    = "#4E9DFF"
 
 # Log line colors (by prefix)
-LOG_HAL    = ACCENT
+LOG_HAL    = "#A1A9C8"
 LOG_CORE   = ACCENT_GREEN
 LOG_BATT   = WARNING
 LOG_STATUS = ACCENT_SOL
-LOG_BOOT   = "#b4bec6"
-LOG_APP    = "#79b4e3"
+LOG_BOOT   = "#bdc2d6"
+LOG_APP    = "#9945FF"
 LOG_ERROR  = DANGER
 LOG_PLAIN  = TEXT_SECONDARY
 

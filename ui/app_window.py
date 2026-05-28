@@ -3,7 +3,6 @@ import queue
 import time
 import tkinter as tk
 from tkinter import ttk
-from datetime import datetime
 
 from core.device_state import DeviceState
 from core.serial_reader import SerialReader
@@ -143,9 +142,7 @@ class AppWindow:
                 return
             if self.serial.connect(port):
                 self.connect_btn.config(text="Disconnect", bg=theme.ACCENT_GREEN)
-                offset = datetime.now().astimezone().utcoffset()
-                offset_sec = int(offset.total_seconds()) if offset else 0
-                epoch = int(time.time()) + offset_sec
+                epoch = int(time.time())
                 if self.serial.write(f"clock sync {epoch}\n"):
                     self.log_queue.put(("info", f"Auto clock sync: {epoch}"))
 
