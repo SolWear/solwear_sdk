@@ -1,80 +1,42 @@
-# SolWear Service Tool
+# solwear_st
 
-SolWear Service Tool is the desktop development utility for SolWear hardware. It connects to the watch over USB serial, shows live firmware logs, parses status heartbeats, exposes device controls, manages settings, and supports firmware service workflows during prototype development.
+`solwear_st` is the Rust SDK, CLI, and desktop service tool for SolWear
+devices. It replaces the legacy Python/Tkinter tool with a clean-room Rust
+core and Tauri UI while preserving the same device-facing capabilities.
 
-This tool exists for engineering and bring-up. The user-facing wallet flow lives on the watch and Android companion app.
+## Workspace
 
-## Features
+| Path | Purpose |
+| --- | --- |
+| `crates/solwear-st-core` | Device profiles, serial transport, protocol parsing, flashing helpers |
+| `crates/solwear-st-cli` | CLI for AI agents and automation |
+| `src-tauri` | Tauri desktop shell using the Rust core |
+| `ui` | Web UI for the desktop shell |
 
-- Live serial console with categorized firmware logs
-- Status dashboard for battery, charging state, heap, steps, uptime, connection, and heartbeat freshness
-- Watch control tab for common device actions and command fallback
-- Settings editor for local JSON overrides and connected-device updates
-- Firmware/service workflows for connected prototype hardware
-- Prototype-aware detection from firmware heartbeat fields such as `proto`, `mcu`, `display`, and `caps`
-- Dark desktop UI aligned with the SolWear product style
+## CLI
 
-## Quick Start
-
-Install dependencies and run from source:
-
-```bash
-pip install -r requirements.txt
-python main.py
+```powershell
+cargo run -p solwear-st-cli -- devices
+cargo run -p solwear-st-cli -- status --port COM8
+cargo run -p solwear-st-cli -- logs --port COM8
+cargo run -p solwear-st-cli -- send --port COM8 "status now"
+cargo run -p solwear-st-cli -- flash --target prototype-2 --port COM8 --firmware firmware.bin
+cargo run -p solwear-st-cli -- doctor
 ```
 
-On Windows, `run.bat` can be used as the quick development launcher.
+## Desktop
 
-## Build A Standalone App
-
-```bash
-build.bat
+```powershell
+npm install
+npm run tauri dev
 ```
 
-The build script creates a local environment, installs packaging dependencies, and produces a standalone Windows executable under `dist/`.
+The UI is intentionally SDK-like: device selector, logcat-style stream,
+device inspector, command palette, firmware manager, and prototype catalog.
 
-## How It Works
+## Legacy Policy
 
-1. Pick the watch USB COM port and connect at 115200 baud.
-2. The console streams firmware output in real time.
-3. Status parses the firmware `[STATUS]` heartbeat into a live device dashboard.
-4. Controls and settings send supported commands to the connected prototype.
-5. Firmware/service tools support development and bring-up workflows for connected hardware.
-
-### Heartbeat Format
-
-```text
-[STATUS] batt=<pct> volt=<volts> heap=<bytes> steps=<n> uptime=<sec> charging=<0|1> temp=<C> proto=<id> mcu=<id> display=<id> caps=<csv>
-```
-
-## Project Layout
-
-```text
-SolWear_ServiceTool/
-├── main.py              # Entry point
-├── core/                # Device state and serial reader
-├── ui/                  # Tkinter windows, tabs, theme, and controls
-├── requirements.txt     # Runtime dependencies
-├── build.bat            # Windows executable builder
-└── run.bat              # Development launcher
-```
-
-## Requirements
-
-- Python 3.9+
-- pyserial
-- pyinstaller, only for standalone builds
-
-## Related Repositories
-
-- `SolWear/solwear`: public prototype bundle
-- `SolWear/solwear_os`: embedded firmware
-- `SolWear/solwear_mobile`: Android NFC companion
-
-## Security Notes
-
-The service tool is a development surface. Treat firmware flashing, serial command handling, exported logs, and device snapshots as sensitive when they involve wallet or signing behavior.
-
-## License
-
-See `LICENSE`.
+The previous Python service tool is preserved in the
+`service-tool-legacy-YYYYMMDD` release. This repository branch does not copy
+legacy source; it uses legacy behavior only as a feature checklist and protocol
+reference.
