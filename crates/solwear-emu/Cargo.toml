@@ -1,0 +1,28 @@
+[package]
+name = "solwear-emu"
+version = "0.1.0"
+edition = "2021"
+description = "Desktop emulator app for the SolWear Prototype 2 smartwatch — runs the real SolWear OS (v1.5) with a device bezel, physical buttons, live stats, firmware-test controls, and a protocol console."
+
+[[bin]]
+name = "solwear-emu"
+path = "src/main.rs"
+
+[features]
+# Default build runs the stable C firmware (v1.4), compiled from the solwear_os
+# submodule by build.rs — no extra setup from a fresh clone.
+default = []
+# rust-fw: also embed the Rust firmware (v1.5). It needs the solwear_os `emu`
+# feature, which lives on the firmware `emu-support` branch (currently NOT on
+# the submodule's `main`). To enable it once that branch is pushed + the
+# submodule bumped, add to [dependencies]:
+#   solwear-os = { path = "../../external/solwear_os", default-features = false, optional = true }
+#   chrono     = { version = "0.4", default-features = false, features = ["clock"] }
+# and change this to: rust-fw = ["dep:solwear-os", "solwear-os/emu"]
+rust-fw = []
+
+[dependencies]
+eframe = "0.29"
+
+[build-dependencies]
+cc = "1.0"

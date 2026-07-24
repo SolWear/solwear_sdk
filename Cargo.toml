@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/solwear-hal",
+    "crates/solwear-emu",
+]
+# The firmware submodule is a package too, but it is only used for its C sources
+# (compiled by build.rs) — keep it out of this workspace.
+exclude = ["external/solwear_os"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = true

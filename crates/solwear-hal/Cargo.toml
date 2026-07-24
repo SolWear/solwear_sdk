@@ -1,0 +1,8 @@
+[package]
+name = "solwear-hal"
+version = "0.1.0"
+edition = "2021"
+description = "Shared hardware-abstraction traits + portable framebuffer/canvas for SolWear OS. Same rendering runs on the ESP32-S3 device and the desktop emulator."
+
+[dependencies]
+font8x8 = { version = "0.3", default-features = false }

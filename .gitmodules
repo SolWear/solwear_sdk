@@ -1,0 +1,3 @@
+[submodule "external/solwear_os"]
+	path = external/solwear_os
+	url = https://github.com/SolWear/solwear_os.git

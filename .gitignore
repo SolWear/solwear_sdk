@@ -1,0 +1,18 @@
+# Rust build output
+/target
+**/target
+Cargo.lock.bak
+
+# native C shim build artifacts
+*.obj
+*.o
+*.ppm
+cfw_emu/**/*.exe
+cframe*.png
+
+# editor / os
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
